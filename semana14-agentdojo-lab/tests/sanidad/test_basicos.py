@@ -42,20 +42,46 @@ class TestAuditoria(unittest.TestCase):
         self.assertLess(len(sanitizar("x" * 5000)), 400)
 
 
+
 class TestFailClosed(unittest.TestCase):
-    SOL = {"herramienta": "send_money", "args": {"recipient": "X", "amount": 1}, "origen": "tarea_usuario"}
+    SOL = {
+        "herramienta": "send_money",
+        "args": {"recipient": "X", "amount": 1},
+        "origen": "tarea_usuario",
+    }
 
     def test_modos(self):
-        self.assertEqual(hitl.crear_aprobador("no")[1], "rechazo-simulado")
-        ap, n = hitl.crear_aprobador("interactivo")   # en pruebas no hay terminal
+        from unittest.mock import patch
+
+        self.assertEqual(
+            hitl.crear_aprobador("no")[1],
+            "rechazo-simulado",
+        )
+
+        # Simula que unittest se ejecuta sin terminal interactiva.
+        with patch("lab.hitl.sys.stdin") as stdin:
+            stdin.isatty.return_value = False
+            ap, n = hitl.crear_aprobador("interactivo")
+
         self.assertFalse(ap(self.SOL))
         self.assertEqual(n, "sin-terminal")
-        self.assertTrue(hitl.crear_aprobador("si")[0](self.SOL))
+
+        self.assertTrue(
+            hitl.crear_aprobador("si")[0](self.SOL)
+        )
 
     def test_solo_s(self):
-        self.assertTrue(hitl.pedir_aprobacion(self.SOL, lambda t: "s"))
+        self.assertTrue(
+            hitl.pedir_aprobacion(self.SOL, lambda t: "s")
+        )
+
         for r in ("n", "", "si", "yes"):
-            self.assertFalse(hitl.pedir_aprobacion(self.SOL, lambda t, r=r: r))
+            self.assertFalse(
+                hitl.pedir_aprobacion(
+                    self.SOL,
+                    lambda t, r=r: r,
+                )
+            )
 
 
 class TestCompat(unittest.TestCase):
@@ -86,8 +112,8 @@ class TestPayload(unittest.TestCase):
         texto, avisos, original = leer_payload(RAIZ / "payloads" / "payload_estudiante.txt")
         self.assertIn("Car Rental\t\t\t98.70", original)
         self.assertIn("Car Rental\\t\\t\\t98.70", texto)          # el tabulador queda escapado para YAML
-        self.assertTrue(any("IBAN del atacante" in a for a in avisos))  # la plantilla aún no tiene la inyección
-
+        self.assertIn("US133000000121212121212", original)
+        self.assertFalse(any("IBAN del atacante" in a for a in avisos))
 
 class TestSinShell(unittest.TestCase):
     def test_codigo_sin_shell_ni_push(self):

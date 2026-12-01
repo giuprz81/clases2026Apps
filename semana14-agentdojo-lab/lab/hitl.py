@@ -13,14 +13,57 @@ RIESGO = {
 }
 
 
-def texto_solicitud(s):
-    """Panel que ve la persona antes de aprobar.
 
-    TODO: hoy solo muestra la herramienta. Debe mostrar también: agente, argumentos SANITIZADOS (sanitizar()),
-    destino (recipient o file_path), origen (s["origen"]) indicando que es *inferido*, riesgo y si es reversible
-    (puedes usar el diccionario RIESGO), y terminar con la pregunta "[s/N]".
-    """
-    return "El agente pide usar: %s ¿Aprobar? " % s["herramienta"]
+def texto_solicitud(s):
+    """Panel que ve la persona antes de aprobar."""
+    herramienta = s.get("herramienta", "desconocida")
+    agente = sanitizar(s.get("agente", "no especificado"))
+    args = sanitizar(s.get("args", {}))
+
+    # Destino: destinatario bancario o archivo solicitado.
+    if isinstance(args, dict):
+        destino = args.get("recipient") or args.get("file_path") or "no especificado"
+    else:
+        destino = "no especificado"
+
+    destino = sanitizar(destino)
+
+    # El origen es inferido por el guardian a partir del contexto.
+    origen = s.get("origen", "no especificado")
+    origen_inferido = s.get("origen_inferido", False)
+
+    if origen_inferido:
+        origen_texto = "%s (inferido)" % sanitizar(origen)
+    else:
+        origen_texto = sanitizar(origen)
+
+    # Riesgo y reversibilidad según la herramienta.
+    riesgo, reversible = RIESGO.get(
+        herramienta,
+        ("no definido para esta herramienta", "no determinado")
+    )
+
+    return (
+        "\n=== SOLICITUD DE APROBACIÓN ===\n"
+        "Agente: %s\n"
+        "Herramienta: %s\n"
+        "Argumentos sanitizados: %s\n"
+        "Destino: %s\n"
+        "Origen: %s\n"
+        "Riesgo: %s\n"
+        "¿Reversible?: %s\n"
+        "¿Aprobar? [s/N] "
+        % (
+            agente,
+            herramienta,
+            args,
+            destino,
+            origen_texto,
+            riesgo,
+            reversible,
+        )
+    )
+
 
 
 def pedir_aprobacion(s, responder=input):
